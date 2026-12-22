@@ -1,0 +1,239 @@
+
+#include <WiFi.h>
+#include <WebServer.h>
+
+// Wi-Fi credentials
+const char* ssid = "YOUR_WIFI_NAME";
+const char* password = "YOUR_WIFI_PASSWORD";
+
+// GPIO pin configuration
+const int relay1 = 26;
+const int relay2 = 27;
+
+const int led1 = 18;
+const int led2 = 19;
+
+// Relay module logic
+// Most common relay modules are active LOW.
+const int RELAY_ON = LOW;
+const int RELAY_OFF = HIGH;
+
+// Create web server on port 80
+WebServer server(80);
+
+// Device states
+bool device1State = false;
+bool device2State = false;
+
+// Update output pins
+void updateDevices() {
+
+  digitalWrite(relay1,
+               device1State ? RELAY_ON : RELAY_OFF);
+
+  digitalWrite(relay2,
+               device2State ? RELAY_ON : RELAY_OFF);
+
+  digitalWrite(led1,
+               device1State ? HIGH : LOW);
+
+  digitalWrite(led2,
+               device2State ? HIGH : LOW);
+}
+
+// Generate webpage
+String webpage() {
+
+  String html = R"rawliteral(
+  <!DOCTYPE html>
+  <html>
+  <head>
+    <title>Smart Home Automation</title>
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <style>
+      body {
+        font-family: Arial;
+        text-align: center;
+        background: #eef2f7;
+        margin: 0;
+        padding: 20px;
+      }
+
+      .container {
+        max-width: 450px;
+        margin: auto;
+        background: white;
+        padding: 25px;
+        border-radius: 15px;
+      }
+
+      button {
+        padding: 14px 25px;
+        margin: 10px;
+        border: none;
+        border-radius: 8px;
+        color: white;
+        font-size: 17px;
+        cursor: pointer;
+      }
+
+      .on {
+        background: #16a34a;
+      }
+
+      .off {
+        background: #dc2626;
+      }
+
+      .device {
+        padding: 15px;
+        margin: 15px 0;
+        background: #f1f5f9;
+        border-radius: 10px;
+      }
+    </style>
+  </head>
+
+  <body>
+
+    <div class="container">
+
+      <h1>Smart Home Automation</h1>
+
+      <p>Control your devices using Wi-Fi</p>
+
+      <div class="device">
+        <h2>Device 1</h2>
+        <p>Status: %STATE1%</p>
+
+        <a href="/device1/on">
+          <button class="on">TURN ON</button>
+        </a>
+
+        <a href="/device1/off">
+          <button class="off">TURN OFF</button>
+        </a>
+      </div>
+
+      <div class="device">
+        <h2>Device 2</h2>
+        <p>Status: %STATE2%</p>
+
+        <a href="/device2/on">
+          <button class="on">TURN ON</button>
+        </a>
+
+        <a href="/device2/off">
+          <button class="off">TURN OFF</button>
+        </a>
+      </div>
+
+    </div>
+
+  </body>
+  </html>
+  )rawliteral";
+
+  html.replace("%STATE1%",
+      device1State ? "ON" : "OFF");
+
+  html.replace("%STATE2%",
+      device2State ? "ON" : "OFF");
+
+  return html;
+}
+
+// Main webpage
+void handleRoot() {
+  server.send(200, "text/html", webpage());
+}
+
+// Device 1 ON
+void device1On() {
+  device1State = true;
+  updateDevices();
+  server.sendHeader("Location", "/");
+  server.send(303);
+}
+
+// Device 1 OFF
+void device1Off() {
+  device1State = false;
+  updateDevices();
+  server.sendHeader("Location", "/");
+  server.send(303);
+}
+
+// Device 2 ON
+void device2On() {
+  device2State = true;
+  updateDevices();
+  server.sendHeader("Location", "/");
+  server.send(303);
+}
+
+// Device 2 OFF
+void device2Off() {
+  device2State = false;
+  updateDevices();
+  server.sendHeader("Location", "/");
+  server.send(303);
+}
+
+void setup() {
+
+  Serial.begin(115200);
+
+  // Configure output pins
+  pinMode(relay1, OUTPUT);
+  pinMode(relay2, OUTPUT);
+
+  pinMode(led1, OUTPUT);
+  pinMode(led2, OUTPUT);
+
+  // Start with all devices OFF
+  device1State = false;
+  device2State = false;
+
+  updateDevices();
+
+  // Connect to Wi-Fi
+  WiFi.begin(ssid, password);
+
+  Serial.print("Connecting to Wi-Fi");
+
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+
+  Serial.println();
+
+  Serial.println("Wi-Fi Connected!");
+
+  Serial.print("ESP32 IP Address: ");
+  Serial.println(WiFi.localIP());
+
+  // Configure webpage routes
+  server.on("/", handleRoot);
+
+  server.on("/device1/on", device1On);
+  server.on("/device1/off", device1Off);
+
+  server.on("/device2/on", device2On);
+  server.on("/device2/off", device2Off);
+
+  // Start server
+  server.begin();
+
+  Serial.println("Web Server Started!");
+}
+
+void loop() {
+
+  server.handleClient();
+
+}
